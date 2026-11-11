@@ -7,6 +7,7 @@ feedbackForm.addEventListener("submit", async function (event) {
   const newFeedback = {
     name: document.getElementById("fb-name").value || null,
     email: document.getElementById("fb-email").value || null,
+    whatsapp: document.getElementById("fb-whatsapp").value.trim() || null,
     reason: document.getElementById("fb-reason").value,
     message: document.getElementById("fb-message").value
   };

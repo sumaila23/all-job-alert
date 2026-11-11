@@ -7,6 +7,20 @@ function escapeHtml(text) {
     .replace(/'/g, "&#39;");
 }
 
+// Turns a typed phone number into the digits WhatsApp links need.
+// Local Sierra Leone numbers (starting with 0, or 8 digits) get 232 added.
+function toWhatsappNumber(raw) {
+  let digits = String(raw).replace(/\D/g, "");
+  if (digits.startsWith("00")) {
+    digits = digits.slice(2);
+  } else if (digits.startsWith("0")) {
+    digits = "232" + digits.slice(1);
+  } else if (digits.length === 8) {
+    digits = "232" + digits;
+  }
+  return digits;
+}
+
 async function checkLogin() {
   const { data } = await supabaseClient.auth.getSession();
   if (!data.session) {
@@ -129,10 +143,26 @@ async function updateStatus(id, newStatus) {
   loadRemoteJobs();
 }
 
+async function setReplied(id, value) {
+  const { error } = await supabaseClient
+    .from("feedback")
+    .update({ replied: value })
+    .eq("id", id);
+
+  if (error) {
+    alert("Something went wrong. Please try again.");
+    console.error(error);
+    return;
+  }
+
+  loadFeedback();
+}
+
 async function loadFeedback() {
   const { data, error } = await supabaseClient
     .from("feedback")
     .select("*")
+    .order("replied", { ascending: true })
     .order("created_at", { ascending: false });
 
   if (error) {
@@ -141,20 +171,62 @@ async function loadFeedback() {
     return;
   }
 
-  feedbackHeading.textContent = `Feedback (${data.length})`;
+  const newCount = data.filter(fb => !fb.replied).length;
+  feedbackHeading.textContent = `Feedback (${newCount} new, ${data.length} total)`;
 
   if (data.length === 0) {
     feedbackList.innerHTML = "<p>No feedback yet.</p>";
     return;
   }
 
-  feedbackList.innerHTML = data.map(fb => `
-    <article class="admin-card">
-      <p><strong>${escapeHtml(fb.name || "Anonymous")}</strong> ${fb.email ? `· ${escapeHtml(fb.email)}` : ""}</p>
-      <p><span class="job-type">${escapeHtml(fb.reason)}</span></p>
-      <p>${escapeHtml(fb.message)}</p>
-    </article>
-  `).join("");
+  feedbackList.innerHTML = data.map(fb => {
+    const name = fb.name || "Anonymous";
+
+    const emailSubject = encodeURIComponent("Re: your feedback on All Job Alert SL");
+    const emailBody = encodeURIComponent(
+      `Hello ${fb.name || "there"},\n\nThank you for your feedback on All Job Alert SL.\n\n\n\nYou wrote:\n${fb.message}`
+    );
+    const emailButton = fb.email
+      ? `<a class="reply-link" href="${escapeHtml(`mailto:${fb.email}?subject=${emailSubject}&body=${emailBody}`)}">Reply by email</a>`
+      : "";
+
+    const waText = encodeURIComponent(`Hello ${fb.name || "there"}, thank you for your feedback on All Job Alert SL. `);
+    const waButton = fb.whatsapp
+      ? `<a class="reply-link" href="${escapeHtml(`https://wa.me/${toWhatsappNumber(fb.whatsapp)}?text=${waText}`)}" target="_blank" rel="noopener noreferrer">Reply on WhatsApp</a>`
+      : "";
+
+    const contactLine = [
+      fb.email ? `Email: ${escapeHtml(fb.email)}` : "",
+      fb.whatsapp ? `WhatsApp: ${escapeHtml(fb.whatsapp)}` : ""
+    ].filter(Boolean).join(" · ");
+
+    const noContactNote = (!fb.email && !fb.whatsapp)
+      ? `<p><em>No contact details left, so a reply is not possible.</em></p>`
+      : "";
+
+    return `
+      <article class="admin-card">
+        <p><strong>${escapeHtml(name)}</strong> · ${fb.replied ? "Replied" : "New"}</p>
+        ${contactLine ? `<p>${contactLine}</p>` : ""}
+        <p><span class="job-type">${escapeHtml(fb.reason)}</span></p>
+        <p class="job-description">${escapeHtml(fb.message)}</p>
+        ${noContactNote}
+        <div class="admin-actions">
+          ${emailButton}
+          ${waButton}
+          <button class="replied-btn" data-id="${fb.id}" data-replied="${fb.replied ? "true" : "false"}">
+            ${fb.replied ? "Mark as not replied" : "Mark as replied"}
+          </button>
+        </div>
+      </article>
+    `;
+  }).join("");
+
+  feedbackList.querySelectorAll(".replied-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      setReplied(btn.dataset.id, btn.dataset.replied !== "true");
+    });
+  });
 }
 
 regionSelect.addEventListener("change", function () {
