@@ -19,8 +19,8 @@ async function loadJobs() {
     .select("*")
     .eq("status", "approved")
     .eq("scope", "remote")
+    .gt("expires_at", new Date().toISOString())
     .order("created_at", { ascending: false });
-
   if (error) {
     console.error(error);
     jobsList.innerHTML = "<p>Could not load remote jobs. Please try again later.</p>";

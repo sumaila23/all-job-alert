@@ -43,6 +43,7 @@ async function loadJob() {
   document.title = data.title + " - All Job Alert SL";
 
   const isRemote = data.scope === "remote";
+  const isClosed = data.expires_at && new Date(data.expires_at) <= new Date();
 
   const flyerHtml = data.image_url
     ? `<img src="${escapeHtml(data.image_url)}" alt="Job flyer" class="job-flyer">`
@@ -52,6 +53,10 @@ async function loadJob() {
     ? `<p><a href="remote.html">← Back to remote jobs</a></p>`
     : "";
 
+  const closedNotice = isClosed
+    ? `<p class="closed-notice">This opportunity has closed. See the latest listings on the home page.</p>`
+    : "";
+
   const locationText = isRemote
     ? `${escapeHtml(data.city)} (Remote)`
     : `${escapeHtml(data.city)}, ${escapeHtml(data.district)}`;
@@ -59,12 +64,22 @@ async function loadJob() {
   const applyLink = buildApplyLink(data.how_to_apply);
   const applyTarget = applyLink.external ? ' target="_blank" rel="noopener noreferrer"' : "";
 
+  const howToApplyHtml = isClosed
+    ? ""
+    : `<h3>How to apply</h3>
+    <p class="job-apply-text">${escapeHtml(data.how_to_apply)}</p>`;
+
+  const applyButton = isClosed
+    ? ""
+    : `<a href="${escapeHtml(applyLink.href)}"${applyTarget} class="apply-btn">${applyLink.label}</a>`;
+
   const shareUrl = `${window.location.origin}/share/${jobId}`;
   const shareText = encodeURIComponent(`${data.title} at ${data.company} - ${data.district}\n\nSee full details and apply here:\n${shareUrl}`);
   const whatsappLink = `https://wa.me/?text=${shareText}`;
 
   container.innerHTML = `
     ${backLink}
+    ${closedNotice}
     ${flyerHtml}
     <h2>${escapeHtml(data.title)}</h2>
     <p class="job-meta">${escapeHtml(data.company)} · ${locationText}</p>
@@ -78,10 +93,9 @@ async function loadJob() {
     <h3>About the job</h3>
     <p class="job-description">${escapeHtml(data.description)}</p>
 
-    <h3>How to apply</h3>
-    <p class="job-apply-text">${escapeHtml(data.how_to_apply)}</p>
+    ${howToApplyHtml}
 
-    <a href="${escapeHtml(applyLink.href)}"${applyTarget} class="apply-btn">${applyLink.label}</a>
+    ${applyButton}
     <a href="${whatsappLink}" target="_blank" class="share-btn">Share on WhatsApp</a>
   `;
 }

@@ -78,6 +78,7 @@ async function loadRemoteJobs() {
     .select("*")
     .eq("scope", "remote")
     .eq("status", "approved")
+    .gt("expires_at", new Date().toISOString())
     .order("created_at", { ascending: false });
 
   if (error) {

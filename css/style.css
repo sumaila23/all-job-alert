@@ -643,3 +643,12 @@ form select {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+
+.closed-notice {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-weight: 600;
+}
