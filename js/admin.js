@@ -25,6 +25,13 @@ async function checkLogin() {
   const { data } = await supabaseClient.auth.getSession();
   if (!data.session) {
     window.location.href = "login.html";
+    return;
+  }
+
+  const { data: isAdmin, error } = await supabaseClient.rpc("is_admin");
+  if (error || isAdmin !== true) {
+    await supabaseClient.auth.signOut();
+    window.location.href = "login.html";
   }
 }
 
